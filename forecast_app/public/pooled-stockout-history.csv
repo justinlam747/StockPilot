@@ -1,0 +1,121 @@
+week,item,store,units_sold,in_stock,on_hand
+2019-05-20,All styles (pooled),Birch Crossing,49,True,349
+2019-05-20,All styles (pooled),Cedar Square,24,True,87
+2019-05-20,All styles (pooled),Harbour Point,37,True,297
+2019-05-20,All styles (pooled),Lakeshore Commons,18,True,127
+2019-05-20,All styles (pooled),Maple Junction,33,True,199
+2019-05-20,All styles (pooled),Old Mill,31,True,147
+2019-05-20,All styles (pooled),Parkside,15,True,71
+2019-05-20,All styles (pooled),Riverside,33,True,85
+2019-05-20,All styles (pooled),Station Plaza,30,True,138
+2019-05-20,All styles (pooled),West Market,18,True,116
+2019-05-27,All styles (pooled),Birch Crossing,36,True,336
+2019-05-27,All styles (pooled),Cedar Square,17,True,98
+2019-05-27,All styles (pooled),Harbour Point,39,True,310
+2019-05-27,All styles (pooled),Lakeshore Commons,20,True,119
+2019-05-27,All styles (pooled),Maple Junction,25,True,212
+2019-05-27,All styles (pooled),Old Mill,23,True,152
+2019-05-27,All styles (pooled),Parkside,16,True,84
+2019-05-27,All styles (pooled),Riverside,13,True,126
+2019-05-27,All styles (pooled),Station Plaza,18,True,158
+2019-05-27,All styles (pooled),West Market,18,True,124
+2019-06-03,All styles (pooled),Birch Crossing,52,True,342
+2019-06-03,All styles (pooled),Cedar Square,26,True,109
+2019-06-03,All styles (pooled),Harbour Point,44,True,282
+2019-06-03,All styles (pooled),Lakeshore Commons,23,True,119
+2019-06-03,All styles (pooled),Maple Junction,29,True,198
+2019-06-03,All styles (pooled),Old Mill,28,True,163
+2019-06-03,All styles (pooled),Parkside,23,True,94
+2019-06-03,All styles (pooled),Riverside,24,True,120
+2019-06-03,All styles (pooled),Station Plaza,32,True,162
+2019-06-03,All styles (pooled),West Market,22,True,120
+2019-06-10,All styles (pooled),Birch Crossing,59,True,337
+2019-06-10,All styles (pooled),Cedar Square,18,True,106
+2019-06-10,All styles (pooled),Harbour Point,47,True,270
+2019-06-10,All styles (pooled),Lakeshore Commons,33,True,106
+2019-06-10,All styles (pooled),Maple Junction,26,True,177
+2019-06-10,All styles (pooled),Old Mill,24,True,168
+2019-06-10,All styles (pooled),Parkside,23,True,86
+2019-06-10,All styles (pooled),Riverside,29,True,142
+2019-06-10,All styles (pooled),Station Plaza,24,True,166
+2019-06-10,All styles (pooled),West Market,23,True,116
+2019-06-17,All styles (pooled),Birch Crossing,40,True,344
+2019-06-17,All styles (pooled),Cedar Square,9,True,123
+2019-06-17,All styles (pooled),Harbour Point,34,True,300
+2019-06-17,All styles (pooled),Lakeshore Commons,21,True,103
+2019-06-17,All styles (pooled),Maple Junction,21,True,191
+2019-06-17,All styles (pooled),Old Mill,15,True,165
+2019-06-17,All styles (pooled),Parkside,16,True,102
+2019-06-17,All styles (pooled),Riverside,18,True,146
+2019-06-17,All styles (pooled),Station Plaza,19,True,190
+2019-06-17,All styles (pooled),West Market,21,True,120
+2019-06-24,All styles (pooled),Birch Crossing,59,True,375
+2019-06-24,All styles (pooled),Cedar Square,24,True,143
+2019-06-24,All styles (pooled),Harbour Point,60,True,303
+2019-06-24,All styles (pooled),Lakeshore Commons,26,True,129
+2019-06-24,All styles (pooled),Maple Junction,23,True,213
+2019-06-24,All styles (pooled),Old Mill,28,True,189
+2019-06-24,All styles (pooled),Parkside,17,True,143
+2019-06-24,All styles (pooled),Riverside,32,True,183
+2019-06-24,All styles (pooled),Station Plaza,28,True,185
+2019-06-24,All styles (pooled),West Market,43,True,131
+2019-07-01,All styles (pooled),Birch Crossing,69,True,367
+2019-07-01,All styles (pooled),Cedar Square,34,True,121
+2019-07-01,All styles (pooled),Harbour Point,57,True,301
+2019-07-01,All styles (pooled),Lakeshore Commons,27,True,134
+2019-07-01,All styles (pooled),Maple Junction,43,True,184
+2019-07-01,All styles (pooled),Old Mill,23,True,179
+2019-07-01,All styles (pooled),Parkside,19,True,152
+2019-07-01,All styles (pooled),Riverside,37,True,165
+2019-07-01,All styles (pooled),Station Plaza,27,True,180
+2019-07-01,All styles (pooled),West Market,34,True,136
+2019-07-08,All styles (pooled),Birch Crossing,46,True,345
+2019-07-08,All styles (pooled),Cedar Square,36,True,109
+2019-07-08,All styles (pooled),Harbour Point,65,True,248
+2019-07-08,All styles (pooled),Lakeshore Commons,21,True,113
+2019-07-08,All styles (pooled),Maple Junction,38,True,153
+2019-07-08,All styles (pooled),Old Mill,24,True,168
+2019-07-08,All styles (pooled),Parkside,27,True,139
+2019-07-08,All styles (pooled),Riverside,40,True,129
+2019-07-08,All styles (pooled),Station Plaza,18,True,171
+2019-07-08,All styles (pooled),West Market,37,True,123
+2019-07-15,All styles (pooled),Birch Crossing,34,True,321
+2019-07-15,All styles (pooled),Cedar Square,20,True,89
+2019-07-15,All styles (pooled),Harbour Point,32,True,216
+2019-07-15,All styles (pooled),Lakeshore Commons,16,True,103
+2019-07-15,All styles (pooled),Maple Junction,23,True,130
+2019-07-15,All styles (pooled),Old Mill,19,True,155
+2019-07-15,All styles (pooled),Parkside,19,True,123
+2019-07-15,All styles (pooled),Riverside,15,True,114
+2019-07-15,All styles (pooled),Station Plaza,15,True,160
+2019-07-15,All styles (pooled),West Market,29,True,103
+2019-07-22,All styles (pooled),Birch Crossing,66,True,255
+2019-07-22,All styles (pooled),Cedar Square,17,True,72
+2019-07-22,All styles (pooled),Harbour Point,25,True,191
+2019-07-22,All styles (pooled),Lakeshore Commons,12,True,91
+2019-07-22,All styles (pooled),Maple Junction,20,True,110
+2019-07-22,All styles (pooled),Old Mill,22,True,133
+2019-07-22,All styles (pooled),Parkside,8,True,115
+2019-07-22,All styles (pooled),Riverside,9,True,105
+2019-07-22,All styles (pooled),Station Plaza,11,True,151
+2019-07-22,All styles (pooled),West Market,14,True,91
+2019-07-29,All styles (pooled),Birch Crossing,43,True,212
+2019-07-29,All styles (pooled),Cedar Square,11,True,61
+2019-07-29,All styles (pooled),Harbour Point,16,True,175
+2019-07-29,All styles (pooled),Lakeshore Commons,8,True,83
+2019-07-29,All styles (pooled),Maple Junction,16,True,94
+2019-07-29,All styles (pooled),Old Mill,25,True,108
+2019-07-29,All styles (pooled),Parkside,15,True,100
+2019-07-29,All styles (pooled),Riverside,6,True,99
+2019-07-29,All styles (pooled),Station Plaza,8,True,143
+2019-07-29,All styles (pooled),West Market,11,True,80
+2019-08-05,All styles (pooled),Birch Crossing,35,True,177
+2019-08-05,All styles (pooled),Cedar Square,2,True,59
+2019-08-05,All styles (pooled),Harbour Point,22,True,153
+2019-08-05,All styles (pooled),Lakeshore Commons,9,True,74
+2019-08-05,All styles (pooled),Maple Junction,21,True,73
+2019-08-05,All styles (pooled),Old Mill,7,True,101
+2019-08-05,All styles (pooled),Parkside,11,True,89
+2019-08-05,All styles (pooled),Riverside,7,True,92
+2019-08-05,All styles (pooled),Station Plaza,6,True,137
+2019-08-05,All styles (pooled),West Market,12,True,68

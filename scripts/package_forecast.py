@@ -9,7 +9,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = (
-    ".gitignore", "README.md", "requirements.txt", "package.json", "package-lock.json",
+    ".gitignore", "README.md", "docs/stockpilot-dashboard.jpg", "requirements.txt", "package.json", "package-lock.json",
     "scripts/local.mjs", "scripts/package_forecast.py", "scripts/queue-broker.mjs", "scripts/setup-redis.py",
     "forecast_app/next.config.mjs", "forecast_app/package.json",
     "forecast_app/instrumentation.js", "forecast_app/server/redis-connection.mjs",
@@ -19,16 +19,15 @@ FILES = (
     "forecast_app/app/forecast/page.jsx", "forecast_app/app/api/forecast/route.js",
     "forecast_app/app/evaluation/page.jsx", "forecast_app/app/import/page.jsx",
     "forecast_app/app/projects/page.jsx", "forecast_app/app/charts.css",
-    "forecast_app/app/transfers/page.jsx", "forecast_app/app/transfers/StoreMap.jsx",
-    "forecast_app/app/transfers/simulation.mjs", "forecast_app/app/transfers/transfers.css",
     "forecast_app/app/ImportSales.jsx", "forecast_app/app/Results.jsx", "forecast_app/app/SalesPlot.jsx",
     "forecast_app/app/ForecastControls.jsx", "forecast_app/app/ForecastQueue.jsx",
     "forecast_app/app/useForecastQueue.js", "forecast_app/app/queue.css",
     "forecast_app/app/Workspace.jsx", "forecast_app/app/globals.css",
-    "forecast_app/public/weekly-sales-template.csv",
+    "forecast_app/public/weekly-sales-template.csv", "forecast_app/public/pooled-stockout-history.csv",
     "stockpilot_local/__init__.py", "stockpilot_local/xgb.py",
     "stockpilot_local/parameters.py", "stockpilot_local/training_parameters.json", "stockpilot_local/progress.py",
     "stockpilot_local/store.py", "stockpilot_local/worker.py", "stockpilot_local/window.py", "stockpilot_local/history.py",
+    "stockpilot_local/total_sales.py", "stockpilot_local/stockout.py",
     "tests/test_forecast_worker.py",
     "tests/forecast-route.test.mjs", "tests/forecast-release.test.mjs", "tests/forecast-queue.test.mjs",
     "tests/queue-broker.test.mjs",

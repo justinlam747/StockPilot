@@ -8,13 +8,13 @@ import useForecastQueue, { displayedJob, request } from './useForecastQueue';
 const WorkspaceContext = createContext(null);
 const pages = [
   ['/forecast', 'Forecast'],
-  ['/transfers', 'Transfers'],
   ['/evaluation', 'Evaluation'],
   ['/import', 'Import sales'],
   ['/projects', 'Saved projects'],
 ];
 const emptyView = { projects: [], projectId: null, result: null };
 const quiet = { message: '', error: false };
+const isTotal = entry => entry?.scope === 'total-sales';
 
 export function useWorkspace() {
   return useContext(WorkspaceContext);
@@ -48,12 +48,10 @@ function useLocalProject() {
   const router = useRouter();
   const active = useRef(null);
   const [view, setView] = useState(emptyView);
-  const [pending, setPending] = useState(null);
-  const [trainingDraft, setTrainingDraft] = useState({});
-  const [peerModels, setPeerModels] = useState(null);
   const [notice, setNotice] = useState(quiet);
   const [loading, setLoading] = useState(true);
   const queue = useForecastQueue((job, restored) => {
+    if (!isTotal(job)) return;
     if (job.status === 'completed') openJob(job.id, false, restored);
     else setNotice({ message: job.error || 'Forecast failed.', error: true, scope: '/forecast' });
   });
@@ -98,10 +96,14 @@ function useLocalProject() {
       if (previous) {
         try {
           const { snapshot } = await request('/api/forecast?job=' + encodeURIComponent(previous) + '&result=1', signal);
-          if (!signal.aborted && snapshot) { showJob(snapshot, previous); return; }
+          if (!signal.aborted && isTotal(snapshot?.result)) { showJob(snapshot, previous); return; }
         } catch (error) { if (error.status !== 404) throw error; }
       }
-      const data = await request('/api/forecast' + (id ? '?id=' + encodeURIComponent(id) : ''), signal);
+      let data = await request('/api/forecast' + (id ? '?id=' + encodeURIComponent(id) : ''), signal);
+      const latest = data.projects.find(isTotal);
+      if (!id && latest && !isTotal(data.result)) {
+        data = await request('/api/forecast?id=' + encodeURIComponent(latest.id), signal);
+      }
       if (signal.aborted) return;
       setView(data);
       displayedJob(null);
@@ -116,13 +118,6 @@ function useLocalProject() {
   useEffect(() => {
     open();
     return () => active.current?.abort();
-  }, []);
-  useEffect(() => {
-    const controller = new AbortController();
-    request('/api/forecast?capabilities=1', controller.signal)
-      .then(data => { if (!controller.signal.aborted) setPeerModels(data.peerModels ?? []); })
-      .catch(() => { if (!controller.signal.aborted) setPeerModels([]); });
-    return () => controller.abort();
   }, []);
 
   async function enqueue(payload, signal) {
@@ -145,22 +140,16 @@ function useLocalProject() {
     }
   }
 
-  async function importSales(file, item, parameters) {
+  async function importSales(file) {
     queue.forget();
     const signal = begin('Queuing forecast…', '/import');
-    if (file) setPending(null);
     try {
-      if (file && file.size > 1024 * 1024) throw new Error('Choose a CSV of 1 MiB or smaller.');
-      const csv = file ? await file.text() : pending.csv;
+      if (file.size > 1024 * 1024) throw new Error('Choose a CSV of 1 MiB or smaller.');
+      const csv = await file.text();
       if (signal.aborted) return;
-      const data = await enqueue({ csv, item, parameters }, signal);
+      await enqueue({ csv, totalSales: true }, signal);
       if (signal.aborted) return;
       setNotice(quiet);
-      if (data.selectionRequired) {
-        setPending({ csv, items: data.items, fileName: file.name });
-        return;
-      }
-      setPending(null);
       showForecast('/import');
     } catch (error) {
       fail(signal, error, '/import');
@@ -169,8 +158,9 @@ function useLocalProject() {
     }
   }
   const busy = Boolean(notice.message && !notice.error && !notice.done);
-  return { view, pending, notice, open, importSales, loading, busy, trainingDraft, setTrainingDraft, peerModels,
-    rerunForecast, jobs: queue.jobs, queueError: queue.queueError, openJob };
+  const totalsView = { ...view, projects: view.projects.filter(isTotal), result: isTotal(view.result) ? view.result : null };
+  return { view: totalsView, notice, open, importSales, loading, busy,
+    rerunForecast, jobs: queue.jobs?.filter(isTotal), queueError: queue.queueError, openJob };
 }
 
 export function EmptyState({ children }) {

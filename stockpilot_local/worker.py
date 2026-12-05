@@ -11,6 +11,7 @@ from . import store
 from .history import group_rows, historical_period, history_range
 from .parameters import FIELDS, parse_window, validate_parameters
 from .progress import emit, model_step
+from .total_sales import MODEL_ID, TOTAL_SCOPE, store_weeks, weekly_totals
 
 
 REQUIRED = {"week", "item", "store", "units_sold"}
@@ -37,10 +38,16 @@ def parse_row(raw, line, has_stock):
     stock = raw["in_stock"].strip().lower() if has_stock else "true"
     if stock not in STOCK_VALUES:
         raise ValueError(f"Row {line} needs true or false in the in_stock column.")
-    return {"week": week, "item": item, "store": store, "units_sold": int(units), "in_stock": STOCK_VALUES[stock]}
+    row = {"week": week, "item": item, "store": store, "units_sold": int(units), "in_stock": STOCK_VALUES[stock]}
+    on_hand = raw.get("on_hand", "").strip()
+    if on_hand:
+        if not re.fullmatch(r"[0-9]{1,10}", on_hand):
+            raise ValueError(f"Row {line} needs whole, nonnegative on_hand units or a blank.")
+        row["on_hand"] = int(on_hand)
+    return row
 
 
-def parse_csv(text, *, upload=True):
+def parse_csv(text, *, upload=True, total_sales=False):
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Select a CSV file containing weekly sales.")
     if upload and len(text.encode("utf-8")) > MAX_UPLOAD_BYTES:
@@ -51,7 +58,8 @@ def parse_csv(text, *, upload=True):
         if "units_sold" in headers:
             raise ValueError("Choose either units_sold or units, so the sales column is unambiguous.")
         headers = ["units_sold" if name == "units" else name for name in headers]
-    missing = REQUIRED.difference(headers)
+    required = {"week", "units_sold"} if total_sales else REQUIRED
+    missing = required.difference(headers)
     if missing:
         raise ValueError("Missing CSV columns: " + ", ".join(sorted(missing)) + ".")
     if len(headers) != len(set(headers)):
@@ -59,7 +67,11 @@ def parse_csv(text, *, upload=True):
     reader.fieldnames = headers
     by_item, seen = {}, set()
     for raw in reader:
-        row = parse_row(raw, reader.line_num, "in_stock" in headers)
+        if total_sales:
+            raw.setdefault("item", "All items")
+            raw.setdefault("store", "All stores")
+            raw.pop("on_hand", None)
+        row = parse_row(raw, reader.line_num, not total_sales and "in_stock" in headers)
         key = row["week"], row["item"], row["store"]
         if key in seen:
             raise ValueError(f"Row {reader.line_num} repeats an item, store and week. Aggregate the units in a single row.")
@@ -67,7 +79,7 @@ def parse_csv(text, *, upload=True):
         by_item.setdefault(row["item"], []).append(row)
     if not by_item:
         raise ValueError("The CSV has a header but no weekly sales records.")
-    return by_item, "in_stock" in headers
+    return by_item, not total_sales and "in_stock" in headers
 
 
 def read_project(project_id, comparisons, *, activate=True):
@@ -76,7 +88,7 @@ def read_project(project_id, comparisons, *, activate=True):
         return saved
     bounds = saved["result"].get("historyRange", {})
     if "recommendedStart" not in bounds:
-        text, item, _ = store.saved_training_input(saved["projectId"])
+        text, item, _, _ = store.saved_training_input(saved["projectId"])
         by_item, _ = parse_csv(text, upload=False)
         bounds = history_range(group_rows(by_item[item]))
     if comparisons:
@@ -87,13 +99,19 @@ def read_project(project_id, comparisons, *, activate=True):
 
 def training_inputs(request, op):
     if op == "rerun":
-        text, item, settings = store.saved_training_input(request.get("projectId"))
+        text, item, settings, scope = store.saved_training_input(request.get("projectId"))
         parameters = {key: settings[key] for key in FIELDS if key in settings}
     else:
+        scope = TOTAL_SCOPE if request.get("totalSales") is True else None
         text, item, parameters = request.get("csv"), request.get("item"), request.get("parameters", {})
     validate_parameters(parameters)
-    by_item, stock_reported = parse_csv(text, upload=op != "rerun")
-    return by_item, item, parameters, stock_reported
+    aggregate = scope == TOTAL_SCOPE and op == "train"
+    by_item, stock_reported = parse_csv(text, upload=op != "rerun", total_sales=aggregate)
+    if aggregate:
+        rows = store_weeks(row for history in by_item.values() for row in history)
+        item = rows[0]["item"]
+        by_item = {item: rows}
+    return by_item, item, parameters, stock_reported, scope
 
 
 def item_choice(by_item, item):
@@ -107,10 +125,17 @@ def item_choice(by_item, item):
     return {"item": item, "items": items}
 
 
-def fit_and_save(rows, parameters, stock_reported, period, peers, comparisons, *, activate, report):
-    with model_step("xgboost", report):
-        from .window import train_window
-        result, model = train_window(rows, period, parameters=parameters)
+def fit_and_save(rows, parameters, stock_reported, period, peers, comparisons, *, activate, report, scope):
+    with model_step(MODEL_ID if scope == TOTAL_SCOPE else "xgboost", report):
+        if scope == TOTAL_SCOPE:
+            from .total_sales import train_totals
+            result, model = train_totals(rows, period), None
+        else:
+            from .window import train_window
+            result, model = train_window(rows, period, parameters=parameters)
+        if scope != TOTAL_SCOPE and any("on_hand" in row for row in rows):
+            from .stockout import stockout_report
+            result["stockout"] = stockout_report(rows, parameters)
     result["source"]["availability"] = "reported" if stock_reported else "assumed"
     overlay = comparisons.forecast(result, rows, peers, report=report) if peers else None
     saved = store.save(rows, result, model, stock_reported, activate=activate and not comparisons)
@@ -151,17 +176,20 @@ def process_request(request, comparisons=None):
     elif peers != []:
         raise ValueError("Only XGBoost is available in this installation.")
     period = parse_window(request.get("forecastStart"), request.get("forecastEnd"))
-    by_item, item, parameters, stock_reported = training_inputs(request, action)
+    by_item, item, parameters, stock_reported, scope = training_inputs(request, action)
     choice = item_choice(by_item, item)
     if choice.get("selectionRequired"):
         return choice
     rows = by_item[choice["item"]]
+    if scope == TOTAL_SCOPE and peers:
+        raise ValueError("Total sales uses automatic weekly model selection.")
     if op == "inspect":
-        groups = group_rows(rows)
+        groups = group_rows(weekly_totals(rows) if scope == TOTAL_SCOPE else rows)
         historical_period(history_range(groups), period, len(groups))
-        return {"item": choice["item"]}
+        return {"item": choice["item"], **({"scope": scope} if scope else {})}
     saved = fit_and_save(rows, parameters, stock_reported, period, peers, comparisons,
-                         activate=request.get("activate", True), report=emit if request.get("progress") else None)
+                         activate=request.get("activate", True), report=emit if request.get("progress") else None,
+                         scope=scope)
     return {"items": choice["items"], **saved}
 
 

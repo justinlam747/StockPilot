@@ -39,6 +39,8 @@ def normalized_csv(rows, stock_reported):
     columns = ["week", "item", "store", "units_sold"]
     if stock_reported:
         columns.append("in_stock")
+    if any("on_hand" in row for row in rows):
+        columns.append("on_hand")
     output = io.StringIO(newline="")
     writer = csv.DictWriter(output, fieldnames=columns, extrasaction="ignore")
     writer.writeheader()
@@ -90,7 +92,7 @@ def saved_training_input(project_id):
     folder = project_directory(project_id)
     result = read_saved_json(folder / "forecast.json")
     history = (folder / "history.csv").read_text(encoding="utf-8")
-    return history, result["item"], result["training"].get("parameters", {})
+    return history, result["item"], result["training"].get("parameters", {}), result.get("scope")
 
 
 def restore(project_id=None, *, activate=True):
@@ -129,8 +131,11 @@ def save(rows, result, model, stock_reported, *, activate=True):
             pending.mkdir(mode=0o700)
             (pending / "history.csv").write_bytes(history)
             (pending / "forecast.json").write_bytes(forecast)
-            model.save_model(pending / "model.ubj")
+            if model is not None:
+                model.save_model(pending / "model.ubj")
             metadata = {"id": digest, "item": result["item"], "savedAt": datetime.now(timezone.utc).isoformat()}
+            if result.get("scope"):
+                metadata["scope"] = result["scope"]
             (pending / "project.json").write_text(json_text(metadata), encoding="utf-8")
             try:
                 pending.rename(target)

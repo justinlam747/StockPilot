@@ -7,8 +7,7 @@ export default {
   poweredByHeader: false,
   async redirects() {
     return [
-      { source: '/transfer', destination: '/transfers', permanent: true },
-      ...['/', '/simulation', '/retail', '/dashboard'].map(source => ({
+      ...['/', '/report', '/transfer', '/transfers', '/simulation', '/retail', '/dashboard'].map(source => ({
         source, destination: '/forecast', permanent: true,
       })),
     ];

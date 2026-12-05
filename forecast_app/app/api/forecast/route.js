@@ -37,7 +37,8 @@ async function readUpload(request) {
   }
   if (typeof payload?.csv !== 'string') throw new RequestError(400, 'Missing CSV upload.');
   if (Buffer.byteLength(payload.csv) > mib) throw new RequestError(413, 'The CSV exceeds the 1 MiB upload limit.');
-  return {op: 'train', csv: payload.csv, item: payload.item, parameters: payload.parameters, peers, forecastStart, forecastEnd};
+  return {op: 'train', csv: payload.csv, item: payload.item, totalSales: payload.totalSales,
+    parameters: payload.parameters, peers, forecastStart, forecastEnd};
 }
 
 function requireLocalOrigin(request) {
@@ -81,7 +82,7 @@ export function POST(request) {
     if (inspected.selectionRequired) return json(inspected);
     const asyncResult = (request.headers.get('prefer') || '').split(',').some(v => v.trim().toLowerCase() === 'respond-async');
     const service = await forecastQueue();
-    const job = await enqueue(service, {...payload, item: inspected.item, activate: !asyncResult}, inspected.item);
+    const job = await enqueue(service, {...payload, item: inspected.item, scope: inspected.scope, activate: !asyncResult}, inspected.item);
     if (asyncResult) return json({job}, 202);
     return json(await waitForJob(service, job.id, request.signal));
   });

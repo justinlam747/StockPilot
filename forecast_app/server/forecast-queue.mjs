@@ -29,7 +29,8 @@ function summary(job, state) {
   return {id:job.id, item:job.data.item, status, models:modelsFor(job, status),
     createdAt:iso(job.timestamp), startedAt:iso(job.processedOn), finishedAt:iso(job.finishedOn),
     forecastStart:job.data.forecastStart ?? null, forecastEnd:job.data.forecastEnd ?? null,
-    projectId:job.returnvalue?.projectId ?? null, error:status === 'failed' ? job.failedReason : null};
+    projectId:job.returnvalue?.projectId ?? null, error:status === 'failed' ? job.failedReason : null,
+    ...(job.data.scope ? {scope:job.data.scope} : {})};
 }
 
 async function processJob(job, files, settings) {
@@ -131,7 +132,8 @@ export async function enqueue(service, input, item) {
   if (await queue.getWaitingCount() >= backlog) throw new RequestError(429, 'The forecast queue is full. Try again after a run finishes.');
   const id = randomUUID();
   await files.putInput(id, input);
-  const data = {item, models:['xgboost', ...(input.peers || [])],
+  const model = input.scope === 'total-sales' ? 'weekly' : 'xgboost';
+  const data = {item, scope:input.scope, models:[model, ...(input.peers || [])],
     forecastStart:input.forecastStart, forecastEnd:input.forecastEnd};
   // A network failure during add has an ambiguous outcome. Leave the input for recovery or pruning.
   const job = await queue.add('forecast', data, {jobId:id});

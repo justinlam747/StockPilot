@@ -22,7 +22,7 @@ function StorePicker({ stores, current, change }) {
   </div>;
 }
 
-function WeekPlot({ points, dates, store, models, futureIndex, changeRange }) {
+function WeekPlot({ points, dates, store, models, futureIndex, changeRange, legend }) {
   const [inspected, setInspected] = useState(null);
   const [drag, setDrag] = useState(null);
   const last = points.length - 1;
@@ -65,7 +65,8 @@ function WeekPlot({ points, dates, store, models, futureIndex, changeRange }) {
     if (Object.hasOwn(keys, event.key)) { event.preventDefault(); setInspected(first + clamp(keys[event.key])); }
   }
   return <>
-    <div className="fc-axis-title"><span>Units sold per week</span>
+    <div className={legend ? 'fc-axis-title fc-chart-bar' : 'fc-axis-title'}>
+      {legend ?? <span>Units sold per week</span>}
       <div className="fc-zoom" role="group" aria-label="Chart zoom">
         <button type="button" className="button" aria-label="Zoom out" title="Zoom out" disabled={isFull}
           onClick={() => zoom(Math.min(dates.length, points.length * 2))}>−</button>
@@ -90,10 +91,10 @@ function WeekPlot({ points, dates, store, models, futureIndex, changeRange }) {
         }} />}
       </div>
     </SalesPlot>
-    <div className="fc-readout"><time dateTime={point.date}>Week of {dateLabel(point.date, true)}</time>
-      <span>Actual sales <span data-value-for="actual" data-value={point.actual ?? ''}>
-        {point.actual == null ? 'Unobserved' : units(point.actual)}</span></span>
-      {models.map(({ id, name }) => <span key={id}>{id === 'xgboost' ? 'Forecast' : name}{' '}
+    <div className="fc-readout"><time dateTime={point.date}>{dateLabel(point.date, true)}</time>
+      <span>Actual <span data-value-for="actual" data-value={point.actual ?? ''}>
+        {units(point.actual)}</span></span>
+      {models.map(({ id, name }) => <span key={id}>{id === 'xgboost' || id === 'weekly' ? 'Forecast' : name}{' '}
         <span data-value-for={id} data-value={point.forecasts[id] ?? ''}>{units(point.forecasts[id])}</span></span>)}
     </div>
   </>;
@@ -105,14 +106,14 @@ function Metric({ label, value, note, id, ...attrs }) {
   </div>;
 }
 
-function ChartLegend({ models, future, hasGaps }) {
+function ChartLegend({ models, future, hasGaps, compact }) {
   return <div className="fc-legend" aria-label="Chart series">
-    <span data-series="actual"><i className="fc-actual-key" />Actual sales</span>
+    <span data-series="actual"><i className="fc-actual-key" />{compact ? 'Actual' : 'Actual sales'}</span>
     {models.map(({ id, name, pattern }) => <span key={id} data-series={id}>
-      {id === 'xgboost' ? <i className="fc-predicted-key" /> :
+      {id === 'xgboost' || id === 'weekly' ? <i className="fc-predicted-key" /> :
         <svg className="fc-peer-key" width="23" height="6" aria-hidden="true">
           <line x1="0" x2="23" y1="3" y2="3" strokeDasharray={peerDash(pattern).join(' ')} />
-        </svg>}{name} forecast</span>)}
+        </svg>}{compact ? 'Forecast' : name + ' forecast'}</span>)}
     {hasGaps && <span><i className="fc-gap-key" aria-hidden="true">×</i>Actual unobserved</span>}
     {future && <span><i className="fc-future-key" />Forecast only</span>}
   </div>;
@@ -144,12 +145,23 @@ function Indicators({ points, visible, store, hasNext }) {
   </dl>;
 }
 
+function NextWeekTotal({ frame, model }) {
+  const estimate = frame?.stores[0]?.forecasts[model];
+  if (!Number.isFinite(estimate)) return null;
+  return <dl className="fc-next-total panel">
+    <dt>Next week’s forecast</dt><dd><time dateTime={frame.week}>{dateLabel(frame.week, true)}</time></dd>
+    <dd><strong>{units(Math.round(estimate))}</strong> units</dd>
+  </dl>;
+}
+
 const Results = memo(function Results({ result }) {
   const [storeId, setStoreId] = useState(result.stores[0].id);
   const [window, setWindow] = useState();
   const [overlays, setOverlays] = useState(['xgboost']);
   const store = result.stores.find(s => s.id === storeId) ?? result.stores[0];
-  const weeks = result.next ? [...result.weeks, result.next] : result.weeks;
+  const total = result.scope === 'total-sales';
+  const showNext = result.next && (!total || result.forecastRange?.end === result.historyRange?.end);
+  const weeks = showNext ? [...result.weeks, result.next] : result.weeks;
   const points = weeks.map(week => {
     const row = week.stores.find(s => s.id === store.id);
     return { date: week.week, actual: row?.actual ?? null, available: row?.available, forecasts: row?.forecasts ?? {},
@@ -165,20 +177,24 @@ const Results = memo(function Results({ result }) {
   const shown = models.length === 1 ? models : models.filter(model => overlays.includes(model.id));
   const futureIndex = visible.findIndex(point => lastObserved < 0 || point.date > points[lastObserved].date);
   const hasGaps = visible.some((point, i) => point.actual == null && (futureIndex < 0 || i < futureIndex));
+  const legend = <ChartLegend models={shown} future={futureIndex >= 0} hasGaps={hasGaps} compact={total} />;
   function toggle(id) {
     setOverlays(current => current.includes(id) ? current.filter(key => key !== id) : [...current, id]);
   }
   return <article className="fc-result" id="single-item-results" data-single-store={store.id}>
+    {total && <NextWeekTotal frame={result.next} model={result.models[0].id} />}
     <section className="fc-panel" aria-labelledby="fc-heading">
-      <div className="fc-heading"><div><h2 id="fc-heading">Weekly sales</h2>
-        <p className="fc-range">{dateLabel(range.start, true)} – {dateLabel(range.end, true)}</p></div>
-        <StorePicker stores={result.stores} current={store.id} change={setStoreId} /></div>
-      <ChartLegend models={shown} future={futureIndex >= 0} hasGaps={hasGaps} />
-      <WeekPlot key={store.id} points={visible} dates={dates} store={store.name} models={shown} futureIndex={futureIndex} changeRange={setWindow} />
-      <ForecastControls result={result} dates={dates} range={range} changeRange={setWindow} points={visible}
-        overlays={overlays} toggleOverlay={toggle} />
+      <div className="fc-heading"><div><h2 id="fc-heading">{total ? 'Weekly units' : 'Weekly sales'}</h2>
+        {!total && <p className="fc-range">{dateLabel(range.start, true)} – {dateLabel(range.end, true)}</p>}</div>
+        {!total && <StorePicker stores={result.stores} current={store.id} change={setStoreId} />}</div>
+      {!total && legend}
+      <WeekPlot key={store.id} points={visible} dates={dates} store={store.name} models={shown} futureIndex={futureIndex}
+        changeRange={setWindow} legend={total ? legend : null} />
+      {!total && <ForecastControls result={result} dates={dates} range={range} changeRange={setWindow} points={visible}
+        overlays={overlays} toggleOverlay={toggle} />}
     </section>
-    <Indicators points={points} visible={visible} store={store} hasNext={Boolean(result.next && visible.length > 1 && visible.at(-1).isNext)} />
+    {!total && <Indicators points={points} visible={visible} store={store}
+      hasNext={Boolean(showNext && visible.length > 1 && visible.at(-1).isNext)} />}
   </article>;
 });
 
@@ -186,26 +202,39 @@ export default Results;
 
 export function Evaluation({ result }) {
   const pooled = result.scores.find(score => score.store == null);
-  const metrics = [['Initial training rows', result.training.initialRows], ['Final training rows', result.training.finalRows],
-    ['Scored store-weeks', pooled?.count], ['Mean absolute error', pooled?.mae.xgboost]];
+  const total = result.scope === 'total-sales';
+  const primary = result.models[0].id;
+  const adaptive = result.training.method;
+  const metrics = [...(adaptive ? [] : [['Initial training rows', result.training.initialRows],
+    ['Final training rows', result.training.finalRows]]),
+    [total ? 'Scored weeks' : 'Scored store-weeks', pooled?.count], ['Mean absolute error', pooled?.mae[primary]]];
   const names = new Map(result.stores.map(store => [store.id, store.name]));
   return <section id="training-details" className="fc-evaluation" aria-label="Training and evaluation">
     <dl className="fc-evaluation-summary">{metrics.map(([label, value]) =>
       <div key={label}><dt>{label}</dt><dd>{units(value)}{label === 'Mean absolute error' && value != null && ' units'}</dd></div>)}</dl>
-    <section className="fc-training" aria-labelledby="fc-training-heading">
+    {adaptive ? <details className="fc-training">
+      <summary>Forecast method</summary>
+      <p className="fc-note">Next week uses {adaptive.toLowerCase()}. Each test week uses only earlier sales.</p>
+      <p className="fc-note">Short histories at {result.training.sparseStores} of {result.training.reportingStores} stores
+        can borrow the shared sales trend. Actual sales stay as recorded.</p>
+      <dl>{result.training.methods.map(({ name, mae }) =>
+        <div key={name}><dt>{name}</dt><dd>{mae == null ? '—' : units(mae) + ' units'}</dd></div>)}</dl>
+    </details> : <section className="fc-training" aria-labelledby="fc-training-heading">
       <h2 id="fc-training-heading">Training settings</h2>
       <dl>{Object.entries(parameterSpecs).map(([key, spec]) =>
         <div key={key}><dt>{spec.label}</dt><dd>{result.training.parameters?.[key] ?? 'Unrecorded'}</dd></div>)}</dl>
-    </section>
+    </section>}
     <div className="fc-table" role="region" aria-label={result.forecastRange ? 'Weekly forecast observations' : 'Weekly backtest observations'} tabIndex={0}><table>
       <caption>{result.forecastRange ? 'Forecast by week' : 'Held-out weekly sales'}</caption>
-      <thead><tr>{['Week', 'Store', 'Actual', ...result.models.map(model => model.name), 'Scored'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+      <thead><tr>{['Week', ...(total ? [] : ['Store']), 'Actual', ...result.models.map(model => model.name), 'Scored'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
       <tbody>{result.weeks.flatMap(week => week.stores.map(row => <tr key={week.week + '/' + row.id}>
-        <td>{dateLabel(week.week, true)}</td><td>{names.get(row.id) ?? row.id}</td>
+        <td>{dateLabel(week.week, true)}</td>{!total && <td>{names.get(row.id) ?? row.id}</td>}
         <td>{units(row.actual)}</td>{result.models.map(model => <td key={model.id}>{units(row.forecasts[model.id])}</td>)}
         <td>{row.available && result.models.every(model => row.forecasts[model.id] != null) ? 'Yes' : 'No'}</td>
       </tr>))}</tbody></table></div>
-    <p className="fc-note">{result.source.availability === 'assumed' ? 'Stock availability was omitted. Weeks are assumed to be in stock.'
-      : 'Weeks marked out of stock are excluded from the error calculation.'}</p>
+    <p className="fc-note">{adaptive ? 'Error uses weeks with the same reporting stores.' :
+      total ? 'Error is measured against recorded weekly totals.' :
+      result.source.availability === 'assumed' ? 'Stock availability was omitted. Weeks are assumed to be in stock.'
+        : 'Weeks marked out of stock are excluded from the error calculation.'}</p>
   </section>;
 }

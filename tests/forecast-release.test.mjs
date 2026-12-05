@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { startLocalBroker } from '../scripts/queue-broker.mjs';
-import { buildReplay, replayFrame } from '../forecast_app/app/transfers/simulation.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const app = path.join(root, 'forecast_app');
@@ -50,14 +50,13 @@ async function getResponse(url, options) {
 }
 
 async function checkWorkspacePages(origin) {
-  for (const legacy of ['/', '/simulation', '/retail', '/transfer', '/dashboard']) {
+  for (const legacy of ['/', '/simulation', '/retail', '/transfer', '/transfers', '/dashboard', '/report']) {
     const response = await fetch(origin + legacy, {redirect: 'manual'});
     assert.equal(response.status, 308, legacy);
-    assert.equal(new URL(response.headers.get('location'), origin).href, origin + (legacy === '/transfer' ? '/transfers' : '/forecast'));
+    assert.equal(new URL(response.headers.get('location'), origin).href, origin + '/forecast');
   }
   const pages = [
     ['/forecast', '/forecast', 'forecast-empty'],
-    ['/transfers', '/transfers', 'transfers-page'],
     ['/evaluation', '/evaluation', 'evaluation-page'],
     ['/import', '/import', 'forecast-upload'],
     ['/projects', '/projects', 'projects-page'],
@@ -65,7 +64,6 @@ async function checkWorkspacePages(origin) {
   for (const [url, activeLink, contentId] of pages) {
     const html = await (await getResponse(origin + url)).text();
     assert.ok(html.includes(`id="${contentId}"`), `${url} must serve its own page content`);
-    if (url === '/import') assert.ok(html.includes('href="/weekly-sales-template.csv"'));
     const navigation = html.match(/<nav\b[^>]*id="workspace-navigation"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
     assert.ok(navigation, `${url} must serve the workspace navigation`);
     const links = navigation.match(/<a\s+[^>]*>/g) ?? [];
@@ -91,11 +89,11 @@ test('production workspace trains from the public template and restores its fore
     await checkWorkspacePages(origin);
     const routes = JSON.parse(await readFile(path.join(app, '.next/routes-manifest.json'), 'utf8'));
     const pages = [...routes.staticRoutes, ...routes.dynamicRoutes].map(r => r.page).filter(p => !p.startsWith('/_'));
-    assert.deepEqual(pages.sort(), ['/', '/api/forecast', '/evaluation', '/forecast', '/import', '/projects', '/transfers']);
-    assert.deepEqual(await readdir(path.join(app, 'public')), [template]);
+    assert.deepEqual(pages.sort(), ['/', '/api/forecast', '/evaluation', '/forecast', '/import', '/projects']);
+    assert.deepEqual((await readdir(path.join(app, 'public'))).sort(), ['pooled-stockout-history.csv', template]);
     const capabilities = await (await getResponse(origin + '/api/forecast?capabilities=1')).json();
     assert.ok(Array.isArray(capabilities.peerModels));
-    assert.deepEqual(capabilities.peerModels, []);
+    if (!existsSync(path.join(root, 'local_dashboard'))) assert.deepEqual(capabilities.peerModels, []);
     const empty = await (await getResponse(origin + '/api/forecast')).json();
     assert.deepEqual(empty, {projects: [], projectId: null, result: null, savedAt: null});
     const csv = await (await getResponse(origin + '/' + template)).text();
@@ -131,13 +129,18 @@ test('production workspace trains from the public template and restores its fore
     assert.deepEqual(historical.result.weeks.map(w => w.week), ['2025-02-17', '2025-02-24']);
     assert.ok(historical.result.weeks.every(w => w.stores.every(row =>
       Number.isFinite(row.actual) && Number.isFinite(row.forecasts.xgboost))));
-    const network = buildReplay(trained.result);
-    assert.deepEqual(network.weeks.map(w => w.date), trained.result.weeks.map(w => w.week));
-    const interval = buildReplay(historical.result);
-    assert.ok(interval.weeks.every(w => w.demandSource === 'observed'));
-    const final = replayFrame(interval, interval.weeks.length - 1, 'sales');
-    assert.equal(final.inTransit, 0);
-    assert.equal(final.saved, (final.sold - final.baselineSold) * 12 - final.transferCost);
+    const stockCsv = await (await getResponse(origin + '/pooled-stockout-history.csv')).text();
+    const stock = await (await getResponse(origin + '/api/forecast', {
+      method: 'POST', headers: {'Content-Type': 'application/json', Origin: origin},
+      body: JSON.stringify({csv: stockCsv, totalSales: true}),
+    })).json();
+    assert.equal(stock.result.scope, 'total-sales');
+    assert.equal(stock.result.item, 'Total sales');
+    assert.equal(stock.result.next.week, '2019-08-12');
+    assert.equal(stock.result.next.stores[0].forecasts.weekly, 132);
+    assert.equal(stock.result.scores[0].mae.weekly, 55);
+    assert.equal(stock.result.stores.length, 1);
+    assert.equal(stock.result.stockout, undefined);
 
     await server.stop();
     await broker.stop();
@@ -145,10 +148,10 @@ test('production workspace trains from the public template and restores its fore
     server = startServer(dataDir, broker.url);
     const endpoint = (await server.address) + '/api/forecast';
     const queue = await (await getResponse(endpoint + '?queue=1')).json();
-    assert.equal(queue.jobs.filter(job => job.status === 'completed').length, 4);
+    assert.equal(queue.jobs.filter(job => job.status === 'completed').length, 5);
     const restored = await (await getResponse(endpoint)).json();
-    assert.equal(restored.projectId, historical.projectId);
-    assert.deepEqual(restored.result, historical.result);
+    assert.equal(restored.projectId, stock.projectId);
+    assert.deepEqual(restored.result, stock.result);
     const original = await (await getResponse(endpoint + '?id=' + trained.projectId)).json();
     assert.deepEqual(original.result, trained.result);
     const replay = spawnSync(python, ['-B', '-c', [

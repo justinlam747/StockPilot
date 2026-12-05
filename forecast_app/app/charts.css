@@ -57,6 +57,23 @@
 }
 .fc-axis-title { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-2);
   margin: var(--gap-6) 0 var(--gap-3); color: var(--muted); font-size: var(--type-small); }
+.fc-axis-title.fc-chart-bar { margin: var(--gap-2) 0 var(--gap-3); flex-wrap: wrap; }
+.fc-chart-bar .fc-legend { margin: 0; gap: var(--gap-2) var(--gap-3); }
+.fc-chart-bar .fc-zoom { margin-left: auto; }
+.fc-next-total {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--gap-1) var(--gap-4);
+  align-items: center;
+  margin: 0 0 var(--gap-4);
+  padding: var(--gap-4) clamp(1rem, 3vw, 2.5rem);
+}
+.fc-next-total dt { font-size: var(--type-label); }
+.fc-next-total dd:first-of-type { grid-column: 1; color: var(--muted); font-size: var(--type-small); }
+.fc-next-total dd:last-child { grid-area: 1 / 2 / span 2; text-align: right; color: var(--accent); font-size: var(--type-small); }
+.fc-next-total strong { font-size: var(--type-metric); letter-spacing: -.045em; }
+.fc-evaluation-controls summary { cursor: pointer; }
+.fc-evaluation-controls .button { margin-top: var(--gap-3); }
 .fc-axis-title > span, .fc-metric dt, .fc-evaluation-summary dt {
   text-transform: uppercase; font-size: var(--type-small); letter-spacing: .055em;
 }

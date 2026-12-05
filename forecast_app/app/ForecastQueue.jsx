@@ -34,7 +34,7 @@ function QueueRow({ job, names, openJob, viewing, busy }) {
 export default function ForecastQueue() {
   const { jobs, queueError, view, peerModels, openJob, busy } = useWorkspace();
   const [limit, setLimit] = useState(4);
-  const names = new Map([['xgboost', 'XGBoost'], ...[...(peerModels ?? []), ...(view.result?.models ?? [])]
+  const names = new Map([['xgboost', 'XGBoost'], ['weekly', 'Weekly forecast'], ...[...(peerModels ?? []), ...(view.result?.models ?? [])]
     .map(({ id, name }) => [id, name])]);
   const active = jobs?.filter(job => job.status === 'running').length ?? 0;
   const queued = jobs?.filter(job => job.status === 'queued').length ?? 0;

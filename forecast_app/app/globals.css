@@ -104,8 +104,16 @@ select { appearance: none; cursor: pointer; }
 .empty-state p { color: var(--muted); }
 
 .forecast-method { margin-top: var(--gap-5); padding-top: var(--gap-4); border-top: 1px dashed var(--line); }
-.forecast-method h2 { font-size: var(--type-label); }
-.forecast-method p { margin: var(--gap-2) 0 0; max-width: 80ch; color: var(--muted); font-size: var(--type-small); }
+.forecast-method summary { font-size: var(--type-label); cursor: pointer; }
+.forecast-page-head { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: var(--gap-3); }
+.forecast-method pre {
+  margin: var(--gap-3) 0 0;
+  padding: var(--gap-4);
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  font-size: var(--type-small);
+}
 
 .import-layout { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap-4); align-items: start; }
 .upload-area, .format-area { padding: clamp(1.25rem, 2.6vw, 2rem); }

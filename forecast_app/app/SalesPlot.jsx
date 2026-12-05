@@ -16,9 +16,9 @@ function salesSeries(points, models, color, futureIndex) {
   const omitted = gaps.includes(0) ? [{ type: 'line', label: 'Actual unobserved', data: gaps, showLine: false,
     pointStyle: 'crossRot', pointRadius: 4, pointBorderWidth: 1.5, pointBorderColor: color('--muted'), clip: 5 }] : [];
   return [actuals, ...omitted, ...models.map(({ id, name, pattern }) => {
-    const primary = id === 'xgboost';
+    const primary = id === 'xgboost' || id === 'weekly';
     const ink = color(primary ? '--accent' : '--muted');
-    return { type: 'line', label: name + ' forecast', data: points.map(p => p.forecasts[id] ?? null),
+    return { type: 'line', label: id === 'weekly' ? name : name + ' forecast', data: points.map(p => p.forecasts[id] ?? null),
       spanGaps: false, borderColor: ink, backgroundColor: ink, borderWidth: primary ? 2.5 : 1.75,
       borderDash: primary ? [] : peerDash(pattern), pointBackgroundColor: color('--paper'), pointBorderColor: ink,
       pointRadius: points.length <= 26 ? (primary ? 3 : 2) : 1, order: primary ? 0 : 1 };

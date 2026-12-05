@@ -47,24 +47,24 @@ function recommendedPeriod(history, weeks) {
   return { forecastStart: weeks[Math.max(0, weeks.length - 4)], forecastEnd: weeks.at(-1) };
 }
 
-function ForecastPeriod({ period, change, history, weeks, recommended }) {
+function ForecastPeriod({ period, change, history, weeks, recommended, compact }) {
   if (!weeks.length) return <p className="fc-note">No eligible forecast weeks in the imported sales history.</p>;
   const { forecastStart, forecastEnd } = period;
   const options = values => values.map(week => <option key={week} value={week}>{week}</option>);
   const weekCount = (asMonday(forecastEnd) - asMonday(forecastStart)) / WEEK_MS + 1;
   return <section role="group" aria-label="Forecast period">
     <div className="fc-dates-form">
-      <h3>Historical forecast period</h3>
-      <label>Forecast from<select value={forecastStart} onChange={event => {
+      {!compact && <h3>Historical forecast period</h3>}
+      <label>{compact ? 'From' : 'Forecast from'}<select value={forecastStart} onChange={event => {
         const start = event.target.value;
         change({ forecastStart: start, forecastEnd: start > forecastEnd ? start : forecastEnd });
       }}>{options(weeks)}</select></label>
-      <label>Forecast through<select value={forecastEnd} onChange={event =>
+      <label>{compact ? 'Through' : 'Forecast through'}<select value={forecastEnd} onChange={event =>
         change({ forecastStart, forecastEnd: event.target.value })}>
         {options(weeks.filter(week => week >= forecastStart))}</select></label>
-      <button className="settings-toggle" onClick={() => change(recommended)}>Use recommended dates</button>
+      <button className="settings-toggle" onClick={() => change(recommended)}>{compact ? 'Reset dates' : 'Use recommended dates'}</button>
     </div>
-    {validPeriod(period, weeks) && <>
+    {!compact && validPeriod(period, weeks) && <>
       <p className="fc-note">Training history · {history.start} to {isoDate(asMonday(forecastStart) - WEEK_MS)}</p>
       <p className="fc-note">Evaluation · {forecastStart} to {forecastEnd} · {weekCount} {weekCount === 1 ? 'week' : 'weeks'}</p>
     </>}
@@ -84,12 +84,12 @@ function Scores({ models, points }) {
   </div>;
 }
 
-export default function ForecastControls({ result, dates, range, changeRange, points, overlays, toggleOverlay }) {
+export default function ForecastControls({ result, dates, range, changeRange, points, overlays, toggleOverlay, evaluationOnly }) {
   const { models, forecastRange, historyRange, modelWarnings } = result;
   const { peerModels, busy, rerunForecast, jobs } = useWorkspace();
   const activeCount = jobs?.filter(isActive).length ?? 0;
   const [panel, setPanel] = useState(null);
-  const [peers, setPeers] = useState(() => models.filter(model => model.id !== 'xgboost').map(model => model.id));
+  const [peers, setPeers] = useState(() => evaluationOnly ? [] : models.filter(model => model.id !== 'xgboost').map(model => model.id));
   const weeks = useMemo(() => forecastWeeks(historyRange), [historyRange]);
   const recommended = recommendedPeriod(historyRange, weeks);
   const saved = { forecastStart: forecastRange?.start, forecastEnd: forecastRange?.end };
@@ -113,6 +113,14 @@ export default function ForecastControls({ result, dates, range, changeRange, po
     setError('');
     rerunForecast(availablePeers, period);
   }
+  const changePeriod = value => { setSelection({ key: selectionKey, period: value }); setError(''); };
+  if (evaluationOnly) return <details className="fc-tools fc-evaluation-controls">
+    <summary>Change test dates</summary>
+    <ForecastPeriod weeks={weeks} recommended={recommended} period={period} change={changePeriod} compact />
+    <button type="button" className="button" disabled={busy || activeCount > 0 || !weeks.length} onClick={run}>Run evaluation</button>
+    {activeCount > 0 && <p className="fc-note" role="status">Evaluation queued…</p>}
+    {error && <p className="fc-input-error" role="alert">{error}</p>}
+  </details>;
   return <div className="fc-tools">
     <div className="fc-tools-row">
       <button className="button" aria-expanded={panel === 'dates'} aria-controls="forecast-date-controls"
@@ -125,7 +133,7 @@ export default function ForecastControls({ result, dates, range, changeRange, po
     {panel === 'dates' && <div id="forecast-date-controls">
       <Timeline dates={dates} range={range} change={changeRange} />
       <ForecastPeriod history={historyRange} weeks={weeks} recommended={recommended} period={period}
-        change={value => { setSelection({ key: selectionKey, period: value }); setError(''); }} />
+        change={changePeriod} />
     </div>}
     {panel === 'models' && <section id="forecast-model-controls" aria-label="Model comparison">
       {models.length > 1 && <fieldset><legend>Show on chart</legend>

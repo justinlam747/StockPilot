@@ -5,6 +5,8 @@ import pytest
 from xgboost import XGBRegressor
 
 from stockpilot_local import store
+from stockpilot_local.stockout import recommend, stock_target
+from stockpilot_local.total_sales import candidates
 from stockpilot_local.worker import parse_csv, process_request
 from stockpilot_local.window import train_window
 from stockpilot_local.xgb import predict_next, train_item
@@ -14,6 +16,74 @@ def dataset():
     weeks = [(date(2025, 1, 6) + timedelta(weeks=i)).isoformat() for i in range(8)]
     rows = [f'{week},"../../Black, cardigan",Montréal,{i}' for i, week in enumerate(weeks)]
     return "week,item,store,units_sold\n" + "\n".join([*rows, "2025-01-06,Other,Toronto,10"])
+
+
+def test_total_sales_aggregates_all_items_and_stores_and_refits_next_week(tmp_path, monkeypatch):
+    monkeypatch.setenv("STOCKPILOT_DATA_DIR", str(tmp_path))
+    weeks = [(date(2025, 1, 6) + timedelta(weeks=i)).isoformat() for i in range(8)]
+    rows = [f"{week},{item},{location},{i + value},false"
+            for i, week in enumerate(weeks)
+            for item, location, value in [("Hat", "East", 1), ("Hat", "West", 2), ("Coat", "East", 3)]]
+    csv = "\n".join(["week,item,store,units_sold,in_stock", *rows])
+    project = process_request({"csv": csv, "totalSales": True})
+    result = project["result"]
+    assert result["scope"] == "total-sales" and len(result["stores"]) == 1
+    assert [week["stores"][0]["actual"] for week in result["weeks"]] == [18, 21, 24, 27]
+    assert result["scores"][0]["count"] == 4
+    assert result["next"]["week"] == "2025-03-03" and result["next"]["stores"][0]["actual"] is None
+    assert process_request({"op": "rerun", "projectId": project["projectId"]})["result"] == result
+    totals = "\n".join(["week,units_sold", *(f"{week},{3 * i + 6}" for i, week in enumerate(weeks))])
+    single = process_request({"csv": totals, "totalSales": True})["result"]
+    assert [week["stores"][0]["actual"] for week in single["weeks"]] == [18, 21, 24, 27]
+    partial = "\n".join(["week,item,store,units_sold,in_stock", *[row for row in rows if row !=
+                         f"{weeks[-1]},Hat,West,9,false"]])
+    missing = process_request({"csv": partial, "totalSales": True})["result"]
+    assert missing["weeks"][-1]["stores"][0]["actual"] == 18
+    assert missing["weeks"][-1]["stores"][0]["available"] is False
+    with pytest.raises(ValueError, match="Missing week"):
+        process_request({"csv": "\n".join(totals.splitlines()[:2] + totals.splitlines()[3:]), "totalSales": True})
+
+
+def test_sparse_store_uses_normalized_peer_trend_at_its_own_volume():
+    forecasts, sparse = candidates({"East": 120, "West": 60, "New": 10},
+                                   {"East": 100, "West": 50}, {"East": 6, "West": 4, "New": 1})
+    assert sparse == 1
+    assert forecasts == {"last-week": 190, "recent-trend": 220, "store-trend": 228}
+
+
+def test_stockout_recommendations_reserve_donor_stock_and_ignore_unknown_inventory():
+    assert [stock_target(demand) for demand in [0, 0.5, 1.9, 2.0]] == [1, 1, 2, 3]
+    stores = [
+        {"store": "Birch Crossing", "onHand": 0, "demand": 2.0},
+        {"store": "Harbour Point", "onHand": 1, "demand": 2.3},
+        {"store": "Old Mill", "onHand": 6, "demand": 2.0},
+        {"store": "Parkside", "onHand": None, "demand": 4.0},
+    ]
+    assert recommend(stores) == [
+        {"action": "transfer", "store": "Birch Crossing", "fromStore": "Old Mill", "units": 3},
+        {"action": "reorder", "store": "Harbour Point", "units": 2},
+    ]
+    assert recommend([stores[-1]]) == []
+
+
+def test_inventory_balance_survives_saved_reruns_and_does_not_use_stale_stock(tmp_path, monkeypatch):
+    monkeypatch.setenv("STOCKPILOT_DATA_DIR", str(tmp_path))
+    header, *rows = dataset().splitlines()
+    csv = "\n".join([header + ",on_hand", *(row + (",0" if i == 7 else ",") for i, row in enumerate(rows))])
+    payload = {"csv": csv, "item": "../../Black, cardigan"}
+    first = process_request(payload)
+    report = first["result"]["stockout"]
+    assert report["week"] == "2025-03-03"
+    assert report["alerts"][0]["action"] == "reorder"
+    target = report["stores"][0]["stockTarget"]
+    assert isinstance(target, int) and target == report["alerts"][0]["units"]
+    assert f"Weekly stock target: {target}" in report["email"]["body"]
+    assert report == process_request({"op": "rerun", "projectId": first["projectId"]})["result"]["stockout"]
+    prior, last, _ = rows[-3:]
+    stale = csv.replace(prior + ",", prior + ",0").replace(last + ",0", last + ",")
+    assert process_request({**payload, "csv": stale})["result"]["stockout"]["stores"][0]["onHand"] is None
+    with pytest.raises(ValueError, match="on_hand"):
+        parse_csv(csv.replace(last + ",0", last + ",-1"))
 
 
 def test_selected_history_and_native_model_restore(tmp_path, monkeypatch):
